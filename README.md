@@ -33,7 +33,7 @@ right place (calendar event, task, or note). See [docs/api.md](docs/api.md) for 
 powershell -ExecutionPolicy Bypass -File setup_windows.ps1
 ```
 
-   This makes the Python environment in `AppData\Local\momento-venv` (outside the repo, so
+   This makes the Python environment in `C:\Users\<you>\.momento-venv` (outside the repo, so
    OneDrive doesn't sync it), installs the packages, downloads the Ollama model and creates
    `.env` from `.env.example` if there isn't one.
 

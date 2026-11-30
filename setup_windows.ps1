@@ -1,14 +1,14 @@
 # One-time setup on Windows: creates the Python environment and installs everything.
 # Run from the repo folder:  powershell -ExecutionPolicy Bypass -File setup_windows.ps1
 #
-# The environment lives OUTSIDE the repo (in AppData\Local\momento-venv) so OneDrive
+# The environment lives OUTSIDE the repo (in C:\Users\<you>\.momento-venv) so OneDrive
 # doesn't try to sync thousands of Python files. Change it with the MOMENTO_VENV variable.
 # It uses Anaconda's Python because faster-whisper crashes with the python.org builds
 # on this laptop (see README).
 
 $ErrorActionPreference = "Stop"
 $repo = $PSScriptRoot
-$venv = if ($env:MOMENTO_VENV) { $env:MOMENTO_VENV } else { Join-Path $env:LOCALAPPDATA "momento-venv" }
+$venv = if ($env:MOMENTO_VENV) { $env:MOMENTO_VENV } else { Join-Path $env:USERPROFILE ".momento-venv" }
 $conda = Join-Path $env:USERPROFILE "anaconda3\python.exe"
 
 if (-not (Test-Path $conda)) { throw "Anaconda's Python not found at $conda" }

@@ -4,7 +4,7 @@
 # (The "Start Momento" shortcut and the auto-start at login both run this.)
 
 $repo = $PSScriptRoot
-$venv = if ($env:MOMENTO_VENV) { $env:MOMENTO_VENV } else { Join-Path $env:LOCALAPPDATA "momento-venv" }
+$venv = if ($env:MOMENTO_VENV) { $env:MOMENTO_VENV } else { Join-Path $env:USERPROFILE ".momento-venv" }
 $python = "$venv\Scripts\python.exe"
 if (-not (Test-Path $python)) {
     Write-Host "Python environment not found. Run setup_windows.ps1 first." -ForegroundColor Red
