@@ -1,0 +1,61 @@
+{
+  "captured_at": "2026-11-30T10:00:00-05:00",
+  "note": "Captured on Monday Nov 30, 2026 at 10 am Toronto time, so 'Tuesday' = Dec 1, 'Friday' = Dec 4. Fields left out of 'expect' aren't checked. title_has: words that must appear in the title (any case).",
+  "phrases": [
+    {
+      "id": 1,
+      "text": "Remind me to email the RTT sponsor Tuesday at 3",
+      "expect": {"type": ["event", "task"], "start_or_due": "2026-12-01T15:00", "title_has": ["email", "sponsor"], "project": "RTT", "status": "saved"}
+    },
+    {
+      "id": 2,
+      "text": "Add a task to order the INMP441 mics by Friday",
+      "expect": {"type": "task", "due": "2026-12-04", "title_has": ["order"], "project": "Momento", "status": "saved"}
+    },
+    {
+      "id": 3,
+      "text": "Note: the EEMB 1100 battery is 34.5 by 51 by 6.3 millimetres",
+      "expect": {"type": "note", "title_has": ["battery"], "status": "saved"}
+    },
+    {
+      "id": 4,
+      "text": "Meeting with the generator group tomorrow at noon",
+      "expect": {"type": "event", "start": "2026-12-01T12:00", "title_has": ["generator"], "project": "Generator Build", "status": "saved"}
+    },
+    {
+      "id": 5,
+      "text": "Uh, never mind",
+      "expect": {"type": "unknown", "status": "review"}
+    },
+    {
+      "id": 6,
+      "text": "Dentist appointment on December 9th at 9:30 in the morning",
+      "expect": {"type": "event", "start": "2026-12-09T09:30", "title_has": ["dentist"], "status": "saved"}
+    },
+    {
+      "id": 7,
+      "text": "I need to finish the Follow-Me Bot wiring by Saturday",
+      "expect": {"type": "task", "due": "2026-12-05", "title_has": ["wiring"], "project": "Follow-Me Bot", "status": "saved"}
+    },
+    {
+      "id": 8,
+      "text": "Update my portfolio website with the Momento photos by December 15th",
+      "expect": {"type": "task", "due": "2026-12-15", "title_has": ["portfolio"], "status": "saved"}
+    },
+    {
+      "id": 9,
+      "text": "Idea: add a vibration motor to the clip so it can buzz instead of beep",
+      "expect": {"type": "note", "title_has": ["vibration"], "status": "saved"}
+    },
+    {
+      "id": 10,
+      "text": "Call mom tonight at 8",
+      "expect": {"type": "event", "start": "2026-11-30T20:00", "title_has": ["call", "mom"], "status": "saved"}
+    },
+    {
+      "id": 11,
+      "text": "Tell Denise tomorrow that... no, not tomorrow, actually today, later on today, that I finished part of the project",
+      "expect": {"type": "task", "due": "2026-11-30", "title_has": ["denise"]}
+    }
+  ]
+}

@@ -13,7 +13,12 @@ right place (calendar event, task, or note). See [docs/api.md](docs/api.md) for 
 - **Phase 0 step 1 (done):** `/health` and `/capture` work; the client records, uploads and beeps.
 - **Phase 0 step 2 (done):** `/capture` transcribes the clip with faster-whisper (runs locally)
   and replies `Heard: <your words>`.
-- Not yet: classification, Notion Inbox, undo.
+- **Phase 0 step 3 (done):** the transcript is sorted into event / task / note / unknown with
+  dates, using a free local model through [Ollama](https://ollama.com) (`qwen3:4b`), then routed
+  to saved (1 beep) or review (2 beeps). Set `CLASSIFY_PROVIDER=claude` plus `ANTHROPIC_API_KEY`
+  in `.env` to use Claude instead (paid). Tests: `python tests/run_tests.py` (add `--audio` to
+  go through speech-to-text too).
+- Not yet: Notion Inbox, undo.
 
 ## Setup (Windows)
 
@@ -27,6 +32,13 @@ right place (calendar event, task, or note). See [docs/api.md](docs/api.md) for 
 & "$env:USERPROFILE\anaconda3\python.exe" -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r backend/requirements.txt -r client/requirements.txt
+```
+
+4. Install Ollama and the classifier model (free, runs locally, about 2.5 GB):
+
+```powershell
+winget install --id Ollama.Ollama -e
+ollama pull qwen3:4b
 ```
 
 Keep the repo in a short path (e.g. `C:\code\momento`). Very long paths stop some audio DLLs from loading.

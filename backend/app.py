@@ -1,9 +1,9 @@
 """Momento backend API.
 
-Phase 0 step 2: /health and /capture. /capture checks the API key,
-checks the audio format, saves the WAV, transcribes it, and returns the
-transcript as the summary. Classification and Notion saving come in later
-steps, so status/type are still placeholders.
+Phase 0 step 3: /health and /capture. /capture checks the API key,
+checks the audio format, saves the WAV, transcribes it, classifies the text
+with Claude (event / task / note / unknown) and routes it to saved or review.
+Saving to Notion comes in step 4.
 
 Run (from the backend/ folder):
     uvicorn app:app --reload
@@ -25,6 +25,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 REPO_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(REPO_ROOT / ".env")
 
+import classify  # noqa: E402
 import transcribe  # noqa: E402
 
 API_KEY = os.getenv("MOMENTO_API_KEY", "")
@@ -76,6 +77,8 @@ async def capture(
             captured_at = datetime.fromisoformat(x_captured_at)
         except ValueError:
             raise HTTPException(status_code=400, detail="X-Captured-At is not ISO 8601")
+        if captured_at.tzinfo is None:
+            captured_at = captured_at.replace(tzinfo=TIMEZONE)
     else:
         captured_at = datetime.now(TIMEZONE)
 
@@ -89,18 +92,27 @@ async def capture(
     text = transcribe.transcribe(audio)
     print(f"Transcript: {text!r}")
 
-    # 6. Reply. Classification comes in step 3, so for now:
-    #    heard something -> "saved" (1 beep), heard nothing -> "review" (2 beeps)
-    if text:
-        status, summary = "saved", f"Heard: {text}"
+    # 6. Text -> event / task / note, then decide saved vs review.
+    #    (Saving to Notion comes in step 4; for now nothing is stored yet.)
+    if not text:
+        item_type, status = "unknown", "review"
+        summary = "Heard nothing (try holding the key a bit longer)"
     else:
-        status, summary = "review", "Heard nothing (try holding the key a bit longer)"
+        try:
+            item = classify.classify(text, captured_at)
+            item_type, status = item["type"], classify.route(item)
+            summary = classify.summarize(item)
+            print(f"Classified: {item}")
+        except classify.ClassifyError as e:
+            item_type, status = "unknown", "review"
+            summary = f"Couldn't sort this one, sent to review: {text}"
+            print(f"Classify failed twice: {e}")
 
     undo_until = datetime.now(TIMEZONE) + timedelta(seconds=UNDO_WINDOW_SECONDS)
     return {
         "capture_id": capture_id,
         "status": status,
-        "type": "unknown",
+        "type": item_type,
         "summary": summary,
         "transcript": text,
         "undo_until": undo_until.isoformat(timespec="seconds"),

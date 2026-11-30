@@ -4,3 +4,5 @@ python-dotenv
 tzdata  # time-zone data; Windows doesn't ship it
 faster-whisper  # local speech-to-text
 numpy
+requests  # talks to Ollama (local classifier)
+anthropic  # only used if CLASSIFY_PROVIDER=claude
