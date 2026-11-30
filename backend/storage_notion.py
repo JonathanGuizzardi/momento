@@ -79,3 +79,15 @@ def save_capture(item: dict, status: str, transcript: str, device: str,
     if resp.status_code != 200:
         raise NotionError(f"Notion said {resp.status_code}: {resp.text[:300]}")
     return resp.json()["id"]
+
+
+def mark_undone(page_id: str):
+    """Set an Inbox row's Status to Undone (the row is kept, so nothing is lost)."""
+    body = {"properties": {"Status": {"select": {"name": "Undone"}}}}
+    try:
+        resp = requests.patch(f"https://api.notion.com/v1/pages/{page_id}", json=body,
+                              headers=_headers(), timeout=20)
+    except requests.RequestException as e:
+        raise NotionError(f"could not reach Notion: {e}")
+    if resp.status_code != 200:
+        raise NotionError(f"Notion said {resp.status_code}: {resp.text[:300]}")

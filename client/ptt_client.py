@@ -3,6 +3,7 @@
 Hold F9 to record, release to send. The clip is downsampled to
 16 kHz mono 16-bit WAV, saved in client/recordings/, and POSTed to /capture.
 The reply is printed and turned into beeps (see docs/api.md).
+Press F10 within 10 s of the reply to undo the last capture.
 
 Run (from the client/ folder):
     python ptt_client.py                 # start listening for the hotkey
@@ -35,6 +36,7 @@ API_KEY = os.getenv("MOMENTO_API_KEY", "")
 INPUT_DEVICE_NAME = os.getenv("INPUT_DEVICE_NAME", "DJI")
 DEVICE_ID = os.getenv("DEVICE_ID", "laptop-dji")
 PTT_HOTKEY = os.getenv("PTT_HOTKEY", "f9")
+UNDO_HOTKEY = os.getenv("UNDO_HOTKEY", "f10")
 TIMEZONE = ZoneInfo(os.getenv("TIMEZONE", "America/Toronto"))
 
 RECORDINGS_DIR = Path(__file__).resolve().parent / "recordings"
@@ -182,6 +184,40 @@ def send_capture(wav_bytes, captured_at):
     reply = resp.json()
     print(f"[{reply['status']}] {reply['summary']}  (id {reply['capture_id'][:8]})")
     beep(reply["status"])
+    if reply["status"] in ("saved", "review"):
+        global last_capture_id
+        last_capture_id = reply["capture_id"]
+        print(f"  Press {UNDO_HOTKEY.upper()} within 10 s to undo.")
+
+
+# ---------- Undo ----------
+
+last_capture_id = None  # the most recent capture that can be undone
+
+
+def send_undo():
+    global last_capture_id
+    if last_capture_id is None:
+        print("Nothing to undo.")
+        return
+    capture_id, last_capture_id = last_capture_id, None  # only try once
+    try:
+        resp = requests.post(f"{BACKEND_URL}/undo/{capture_id}",
+                             headers={"X-Api-Key": API_KEY}, timeout=30)
+    except requests.RequestException as e:
+        print(f"ERROR: could not reach backend for undo: {e}")
+        beep("error")
+        return
+
+    if resp.status_code == 200 and resp.json()["status"] == "undone":
+        print(f"[undone] Capture {capture_id[:8]} marked Undone in Notion.")
+        beep("undone")
+    elif resp.status_code == 200:
+        print("Too late to undo (more than 10 s). Change it in Notion instead.")
+        beep("error")
+    else:
+        print(f"ERROR {resp.status_code} on undo: {resp.text}")
+        beep("error")
 
 
 def finish_recording(recorder):
@@ -216,7 +252,7 @@ def main():
     device_index, rate = find_input_device(INPUT_DEVICE_NAME)
     print(f"Mic: {sd.query_devices(device_index)['name']} at {rate} Hz")
     print(f"Backend: {BACKEND_URL}")
-    print(f"Hold {PTT_HOTKEY.upper()} to talk. Ctrl+C to quit.")
+    print(f"Hold {PTT_HOTKEY.upper()} to talk, {UNDO_HOTKEY.upper()} to undo. Ctrl+C to quit.")
 
     recorder = Recorder(device_index, rate)
     lock = threading.Lock()
@@ -234,6 +270,8 @@ def main():
 
     keyboard.on_press_key(PTT_HOTKEY, on_press)
     keyboard.on_release_key(PTT_HOTKEY, on_release)
+    # Run undo in its own thread so it works even while a capture is being sent
+    keyboard.add_hotkey(UNDO_HOTKEY, lambda: threading.Thread(target=send_undo).start())
 
     # Stop automatically at the 180 s limit
     try:
