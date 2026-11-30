@@ -1,8 +1,9 @@
 """Momento backend API.
 
-Phase 0 step 1: /health and /capture. /capture checks the API key,
-checks the audio format, saves the WAV, and returns a DUMMY response.
-Transcription, classification and Notion saving come in later steps.
+Phase 0 step 2: /health and /capture. /capture checks the API key,
+checks the audio format, saves the WAV, transcribes it, and returns the
+transcript as the summary. Classification and Notion saving come in later
+steps, so status/type are still placeholders.
 
 Run (from the backend/ folder):
     uvicorn app:app --reload
@@ -19,9 +20,12 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
 
-# .env lives in the repo root (one folder up from backend/)
+# .env lives in the repo root (one folder up from backend/).
+# Load it before importing our own modules, since they read settings too.
 REPO_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(REPO_ROOT / ".env")
+
+import transcribe  # noqa: E402
 
 API_KEY = os.getenv("MOMENTO_API_KEY", "")
 TIMEZONE = ZoneInfo(os.getenv("TIMEZONE", "America/Toronto"))
@@ -37,6 +41,12 @@ MAX_SECONDS = 180
 UNDO_WINDOW_SECONDS = 10
 
 app = FastAPI(title="Momento")
+
+
+@app.on_event("startup")
+def warm_up():
+    # Load the speech model now so the first capture isn't slow
+    transcribe.load_model()
 
 
 @app.get("/health")
@@ -75,13 +85,24 @@ async def capture(
     (RECORDINGS_DIR / filename).write_bytes(audio)
     print(f"Saved {filename} ({seconds:.1f} s, mode={x_mode})")
 
-    # 5. Dummy reply (real transcription/classification comes in steps 2-4)
+    # 5. Speech -> text
+    text = transcribe.transcribe(audio)
+    print(f"Transcript: {text!r}")
+
+    # 6. Reply. Classification comes in step 3, so for now:
+    #    heard something -> "saved" (1 beep), heard nothing -> "review" (2 beeps)
+    if text:
+        status, summary = "saved", f"Heard: {text}"
+    else:
+        status, summary = "review", "Heard nothing (try holding the key a bit longer)"
+
     undo_until = datetime.now(TIMEZONE) + timedelta(seconds=UNDO_WINDOW_SECONDS)
     return {
         "capture_id": capture_id,
-        "status": "saved",
-        "type": "note",
-        "summary": f"Dummy: received {seconds:.1f} s of audio from {x_device_id}",
+        "status": status,
+        "type": "unknown",
+        "summary": summary,
+        "transcript": text,
         "undo_until": undo_until.isoformat(timespec="seconds"),
     }
 

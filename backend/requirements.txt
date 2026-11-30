@@ -2,3 +2,5 @@ fastapi
 uvicorn
 python-dotenv
 tzdata  # time-zone data; Windows doesn't ship it
+faster-whisper  # local speech-to-text
+numpy

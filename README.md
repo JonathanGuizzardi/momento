@@ -10,20 +10,27 @@ right place (calendar event, task, or note). See [docs/api.md](docs/api.md) for 
 
 ## Status
 
-**Phase 0 step 1:** `/health` and `/capture` work; `/capture` saves the WAV and returns a
-dummy response. No transcription, classification, Notion or undo yet.
+- **Phase 0 step 1 (done):** `/health` and `/capture` work; the client records, uploads and beeps.
+- **Phase 0 step 2 (done):** `/capture` transcribes the clip with faster-whisper (runs locally)
+  and replies `Heard: <your words>`.
+- Not yet: classification, Notion Inbox, undo.
 
 ## Setup (Windows)
 
 1. Plug the DJI Mic Mini receiver into the laptop over USB-C and power on the transmitter.
 2. Copy `.env.example` to `.env` in the repo root and set `MOMENTO_API_KEY` to any long random string.
-3. Install dependencies (a virtual environment is recommended):
+3. Install dependencies in a virtual environment. **Use Anaconda's Python**: on this laptop
+   faster-whisper crashes ("access violation") with the python.org Python 3.12/3.14 builds,
+   but works with Anaconda's.
 
 ```powershell
-python -m venv .venv
+& "$env:USERPROFILE\anaconda3\python.exe" -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r backend/requirements.txt -r client/requirements.txt
 ```
+
+Keep the repo in a short path (e.g. `C:\code\momento`). Very long paths stop some audio DLLs from loading.
+The first backend start downloads the Whisper model (about 150 MB).
 
 ## Run
 
@@ -44,8 +51,9 @@ python ptt_client.py --list-devices
 python ptt_client.py
 ```
 
-Hold **F9**, talk, release. You should hear 1 short beep and see
-`[saved] Dummy: received N s of audio from laptop-dji`.
+Hold **F9**, wait a second (a Bluetooth mic takes about 1 s to wake up), talk, release.
+You should hear 1 short beep and see `[saved] Heard: <what you said>`.
+2 beeps means it heard nothing.
 A copy of each clip goes to `client/recordings/` and `backend/recordings/` (both gitignored).
 
 If the mic isn't found, set `INPUT_DEVICE_NAME` in `.env` to part of a name from `--list-devices`.
