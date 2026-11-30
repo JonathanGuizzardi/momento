@@ -18,7 +18,12 @@ right place (calendar event, task, or note). See [docs/api.md](docs/api.md) for 
   to saved (1 beep) or review (2 beeps). Set `CLASSIFY_PROVIDER=claude` plus `ANTHROPIC_API_KEY`
   in `.env` to use Claude instead (paid). Tests: `python tests/run_tests.py` (add `--audio` to
   go through speech-to-text too).
-- Not yet: Notion Inbox, undo.
+- **Phase 0 step 4 (done):** every capture (saved or review) becomes a row in the Notion
+  **Momento Inbox** database with its transcript. `Status` (Saved / Review / Undone) is set by
+  Momento; `Progress` (Not started / In progress / Done) is yours, and saying "in progress" or
+  "mark it as done" in a capture sets it. Needs `NOTION_TOKEN` (a Notion connection's API token,
+  connected to the Momento Inbox page) and `NOTION_INBOX_DB_ID` in `.env`.
+- Not yet: undo (F10).
 
 ## Setup (Windows)
 

@@ -1,9 +1,9 @@
 """Momento backend API.
 
-Phase 0 step 3: /health and /capture. /capture checks the API key,
+Phase 0 step 4: /health and /capture. /capture checks the API key,
 checks the audio format, saves the WAV, transcribes it, classifies the text
-with Claude (event / task / note / unknown) and routes it to saved or review.
-Saving to Notion comes in step 4.
+(event / task / note / unknown), routes it to saved or review, and saves it
+to the Notion Momento Inbox. Undo comes in step 5.
 
 Run (from the backend/ folder):
     uvicorn app:app --reload
@@ -26,6 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(REPO_ROOT / ".env")
 
 import classify  # noqa: E402
+import storage_notion  # noqa: E402
 import transcribe  # noqa: E402
 
 API_KEY = os.getenv("MOMENTO_API_KEY", "")
@@ -92,29 +93,47 @@ async def capture(
     text = transcribe.transcribe(audio)
     print(f"Transcript: {text!r}")
 
-    # 6. Text -> event / task / note, then decide saved vs review.
-    #    (Saving to Notion comes in step 4; for now nothing is stored yet.)
+    # Nothing said: don't clutter the Inbox, just tell the client (2 beeps)
     if not text:
-        item_type, status = "unknown", "review"
-        summary = "Heard nothing (try holding the key a bit longer)"
-    else:
-        try:
-            item = classify.classify(text, captured_at)
-            item_type, status = item["type"], classify.route(item)
-            summary = classify.summarize(item)
-            print(f"Classified: {item}")
-        except classify.ClassifyError as e:
-            item_type, status = "unknown", "review"
-            summary = f"Couldn't sort this one, sent to review: {text}"
-            print(f"Classify failed twice: {e}")
+        return reply(capture_id, "review", "unknown",
+                     "Heard nothing (try holding the key a bit longer)", text)
 
+    # 6. Text -> event / task / note, then decide saved vs review
+    try:
+        item = classify.classify(text, captured_at)
+        status = classify.route(item)
+        summary = classify.summarize(item)
+        print(f"Classified: {item}")
+    except classify.ClassifyError as e:
+        print(f"Classify failed twice: {e}")
+        item = {"type": "unknown", "title": text, "confidence": 0.0}
+        status, summary = "review", f"Couldn't sort this one, sent to review: {text}"
+
+    # 7. Save to the Notion Momento Inbox (both saved and review items go there)
+    try:
+        page_id = storage_notion.save_capture(
+            item, status, text, x_device_id, captured_at, capture_id,
+            progress=classify.spoken_progress(text))
+        print(f"Saved to Notion as {status}: page {page_id}")
+    except storage_notion.NotionError as e:
+        print(f"Notion save failed: {e}")
+        return reply(capture_id, "error", item["type"],
+                     f"Couldn't save to Notion: {summary}", text)
+
+    if status == "review":
+        summary = f"Check in Notion: {summary}"
+    return reply(capture_id, status, item["type"], summary, text)
+
+
+def reply(capture_id, status, item_type, summary, transcript):
+    """The JSON reply from the API contract (plus the transcript for debugging)."""
     undo_until = datetime.now(TIMEZONE) + timedelta(seconds=UNDO_WINDOW_SECONDS)
     return {
         "capture_id": capture_id,
         "status": status,
         "type": item_type,
         "summary": summary,
-        "transcript": text,
+        "transcript": transcript,
         "undo_until": undo_until.isoformat(timespec="seconds"),
     }
 

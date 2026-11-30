@@ -233,6 +233,17 @@ def fix_made_up_time(item: dict, transcript: str) -> dict:
     return item
 
 
+def spoken_progress(transcript: str) -> str:
+    """Let the speaker set Notion's Progress column by voice:
+    '... set it to in progress' -> 'In progress', '... mark it as done' -> 'Done'."""
+    words = transcript.lower()
+    if re.search(r"in[\s-]?progress", words):
+        return "In progress"
+    if re.search(r"\b(mark|set|status)\b.{0,20}\b(done|complete|completed|finished)\b", words):
+        return "Done"
+    return "Not started"
+
+
 def route(item: dict) -> str:
     """Spec routing rule: confident + complete -> 'saved', otherwise 'review'."""
     if item["type"] == "unknown" or item["confidence"] < CONFIDENCE_TO_SAVE:
