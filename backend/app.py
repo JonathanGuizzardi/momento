@@ -1,0 +1,111 @@
+"""Momento backend API.
+
+Phase 0 step 1: /health and /capture. /capture checks the API key,
+checks the audio format, saves the WAV, and returns a DUMMY response.
+Transcription, classification and Notion saving come in later steps.
+
+Run (from the backend/ folder):
+    uvicorn app:app --reload
+"""
+
+import io
+import os
+import uuid
+import wave
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException, Request
+
+# .env lives in the repo root (one folder up from backend/)
+REPO_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(REPO_ROOT / ".env")
+
+API_KEY = os.getenv("MOMENTO_API_KEY", "")
+TIMEZONE = ZoneInfo(os.getenv("TIMEZONE", "America/Toronto"))
+
+RECORDINGS_DIR = Path(__file__).resolve().parent / "recordings"
+RECORDINGS_DIR.mkdir(exist_ok=True)
+
+# Fixed audio format (see docs/api.md)
+SAMPLE_RATE = 16000
+CHANNELS = 1
+SAMPLE_WIDTH = 2  # bytes, i.e. 16-bit
+MAX_SECONDS = 180
+UNDO_WINDOW_SECONDS = 10
+
+app = FastAPI(title="Momento")
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.post("/capture")
+async def capture(
+    request: Request,
+    x_api_key: str = Header(default=""),
+    x_device_id: str = Header(default="unknown"),
+    x_mode: str = Header(default="ptt"),
+    x_captured_at: str | None = Header(default=None),
+):
+    # 1. Check the shared secret
+    if not API_KEY or x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Bad or missing X-Api-Key")
+
+    # 2. Read the WAV body and check its format
+    audio = await request.body()
+    seconds = check_wav(audio)
+
+    # 3. Work out when it was captured (server time if the client didn't say)
+    if x_captured_at:
+        try:
+            captured_at = datetime.fromisoformat(x_captured_at)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="X-Captured-At is not ISO 8601")
+    else:
+        captured_at = datetime.now(TIMEZONE)
+
+    # 4. Save the WAV so we can listen to it later
+    capture_id = str(uuid.uuid4())
+    filename = f"{captured_at.strftime('%Y%m%d-%H%M%S')}_{x_device_id}_{capture_id[:8]}.wav"
+    (RECORDINGS_DIR / filename).write_bytes(audio)
+    print(f"Saved {filename} ({seconds:.1f} s, mode={x_mode})")
+
+    # 5. Dummy reply (real transcription/classification comes in steps 2-4)
+    undo_until = datetime.now(TIMEZONE) + timedelta(seconds=UNDO_WINDOW_SECONDS)
+    return {
+        "capture_id": capture_id,
+        "status": "saved",
+        "type": "note",
+        "summary": f"Dummy: received {seconds:.1f} s of audio from {x_device_id}",
+        "undo_until": undo_until.isoformat(timespec="seconds"),
+    }
+
+
+def check_wav(audio: bytes) -> float:
+    """Make sure the audio is 16 kHz mono 16-bit WAV and not too long.
+    Returns the length in seconds."""
+    try:
+        with wave.open(io.BytesIO(audio), "rb") as wav:
+            rate = wav.getframerate()
+            channels = wav.getnchannels()
+            width = wav.getsampwidth()
+            frames = wav.getnframes()
+    except (wave.Error, EOFError):
+        raise HTTPException(status_code=400, detail="Body is not a valid WAV file")
+
+    if (rate, channels, width) != (SAMPLE_RATE, CHANNELS, SAMPLE_WIDTH):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Expected 16 kHz mono 16-bit WAV, got {rate} Hz, "
+            f"{channels} channel(s), {width * 8}-bit",
+        )
+
+    seconds = frames / rate
+    if seconds > MAX_SECONDS:
+        raise HTTPException(status_code=400, detail=f"Clip is {seconds:.0f} s, max is {MAX_SECONDS} s")
+    return seconds

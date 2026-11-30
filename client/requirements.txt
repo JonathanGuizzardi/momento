@@ -1,0 +1,6 @@
+sounddevice
+numpy
+keyboard
+requests
+python-dotenv
+tzdata  # time-zone data; Windows doesn't ship it

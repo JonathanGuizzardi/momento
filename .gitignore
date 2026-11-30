@@ -1,0 +1,12 @@
+# Secrets
+.env
+secrets.h
+
+# Audio (private)
+recordings/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
