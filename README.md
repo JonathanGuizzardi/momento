@@ -43,9 +43,14 @@ powershell -ExecutionPolicy Bypass -File setup_windows.ps1
    Notion connection made at notion.so/profile/integrations, connected to the Momento Inbox page
    via ••• → Connections) and `NOTION_INBOX_DB_ID`.
 
+4. Optional: `powershell -ExecutionPolicy Bypass -File install_shortcuts.ps1` adds a
+   **Start Momento** shortcut on the Desktop and makes Momento start by itself at login.
+   Undo with `install_shortcuts.ps1 -Remove`.
+
 ## Run
 
-Double-click the **Start Momento** shortcut, or run:
+It starts by itself at login (if you ran `install_shortcuts.ps1`). Otherwise double-click the
+**Start Momento** shortcut, or run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File start_momento.ps1
